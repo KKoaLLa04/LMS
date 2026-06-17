@@ -1,0 +1,155 @@
+.auth-wrapper {
+  display: flex;
+  min-height: 100vh;
+}
+
+// ─── Left panel ───────────────────────────────────────────────────────────────
+.auth-left {
+  flex: 1;
+  background: linear-gradient(150deg, #4f46e5 0%, #7c3aed 45%, #9333ea 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px;
+  position: relative;
+  overflow: hidden;
+}
+
+// Decorative circles
+.auth-left::before,
+.auth-left::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.05);
+}
+.auth-left::before {
+  width: 500px; height: 500px;
+  top: -150px; right: -150px;
+}
+.auth-left::after {
+  width: 300px; height: 300px;
+  bottom: -80px; left: -80px;
+}
+
+.brand-content {
+  color: white;
+  max-width: 400px;
+  position: relative;
+  z-index: 1;
+}
+
+.brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 40px;
+}
+
+.brand-icon-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-name-text {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+
+.brand-tagline {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.25;
+  margin: 0 0 12px;
+}
+
+.brand-sub {
+  font-size: 16px;
+  opacity: 0.85;
+  line-height: 1.6;
+  margin: 0 0 36px;
+}
+
+.features { display: flex; flex-direction: column; gap: 16px; }
+
+.feature-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+  opacity: 0.9;
+  animation: fadeSlideUp 500ms var(--ease) both;
+}
+
+.feature-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.feature-text strong {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.feature-text span {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+// Floating orbs
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(40px);
+  pointer-events: none;
+  animation: float 6s ease-in-out infinite;
+}
+
+.orb-1 {
+  width: 200px; height: 200px;
+  background: rgba(165,180,252,0.2);
+  top: 20%; right: 10%;
+  animation-delay: 0s;
+}
+
+.orb-2 {
+  width: 140px; height: 140px;
+  background: rgba(196,181,253,0.25);
+  bottom: 25%; left: 15%;
+  animation-delay: -2s;
+}
+
+// ─── Right panel ──────────────────────────────────────────────────────────────
+.auth-right {
+  width: 500px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 40px;
+  background: var(--bg-card);
+  overflow-y: auto;
+}
+
+// ─── Responsive ───────────────────────────────────────────────────────────────
+@media (max-width: 900px) {
+  .auth-left { display: none; }
+  .auth-right { width: 100%; padding: 32px 24px; }
+}
+
+@media (max-width: 480px) {
+  .auth-right { padding: 24px 16px; }
+}

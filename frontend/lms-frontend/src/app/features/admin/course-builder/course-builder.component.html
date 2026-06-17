@@ -1,0 +1,353 @@
+<!-- ============================================================
+     Course Structure Builder
+     Layout: left = course tree (accordion + drag), right = edit panel
+     ============================================================ -->
+<div class="builder-root">
+
+  <!-- ── Loading / Error ──────────────────────────────────────────────── -->
+  @if (loading()) {
+    <div class="state-overlay">
+      <div class="spinner"></div>
+      <p>Loading course structure…</p>
+    </div>
+  } @else if (error()) {
+    <div class="alert alert-error">
+      <span>⚠ {{ error() }}</span>
+      <button class="btn btn-sm" (click)="error.set(null)">Dismiss</button>
+    </div>
+  }
+
+  <!-- ── Toolbar ───────────────────────────────────────────────────────── -->
+  @if (course(); as c) {
+    <header class="builder-header">
+      <div class="header-info">
+        <h1 class="course-title">{{ c.title }}</h1>
+        <span class="badge" [class.badge-published]="c.status === 'Published'"
+                            [class.badge-draft]="c.status === 'Draft'">
+          {{ c.status }}
+        </span>
+        <span class="meta">{{ c.totalSections }} modules · {{ c.totalLessons }} lessons</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-outline" (click)="openVersions()">🕐 Version History</button>
+        <button class="btn btn-primary" (click)="openAddSection()">+ Add Module</button>
+      </div>
+    </header>
+
+    <!-- ── Main two-column layout ───────────────────────────────────────── -->
+    <div class="builder-layout">
+
+      <!-- ── LEFT: Course Tree ─────────────────────────────────────────── -->
+      <div class="tree-panel"
+           cdkDropList
+           [cdkDropListData]="c.sections"
+           (cdkDropListDropped)="dropSection($event)">
+
+        @if (c.sections.length === 0) {
+          <div class="empty-state">
+            <p>No modules yet.</p>
+            <button class="btn btn-primary" (click)="openAddSection()">Create your first module</button>
+          </div>
+        }
+
+        @for (section of c.sections; track trackBySection($index, section); let si = $index) {
+          <div class="section-card" cdkDrag [cdkDragData]="section">
+
+            <!-- Drag handle -->
+            <div class="drag-handle" cdkDragHandle title="Drag to reorder">⠿</div>
+
+            <!-- Section header -->
+            <div class="section-header" (click)="toggleSection(section.id)">
+              <div class="section-meta">
+                <span class="expand-icon">{{ isSectionExpanded(section.id) ? '▾' : '▸' }}</span>
+                <span class="section-index">Module {{ si + 1 }}</span>
+                <strong class="section-title">{{ section.title }}</strong>
+                <span class="lesson-count">{{ section.lessonCount }} lessons</span>
+              </div>
+
+              <div class="section-actions" (click)="$event.stopPropagation()">
+                <button class="btn-icon" title="Move up"   (click)="moveSectionUp(si)">↑</button>
+                <button class="btn-icon" title="Move down" (click)="moveSectionDown(si)">↓</button>
+                <button class="btn-icon" title="Edit module"   (click)="openEditSection(section, $event)">✎</button>
+                <button class="btn-icon btn-icon-add"  title="Add lesson"    (click)="openAddLesson(section, $event)">+</button>
+                <button class="btn-icon btn-icon-del"  title="Delete module" (click)="deleteSection(section.id, $event)">✕</button>
+              </div>
+            </div>
+
+            <!-- Lessons accordion body -->
+            @if (isSectionExpanded(section.id)) {
+              <div class="lesson-list"
+                   cdkDropList
+                   [cdkDropListData]="section.lessons"
+                   (cdkDropListDropped)="dropLesson($event, section)">
+
+                @if (section.lessons.length === 0) {
+                  <p class="empty-lessons">No lessons yet.
+                    <button class="link-btn" (click)="openAddLesson(section, $event)">Add one</button>
+                  </p>
+                }
+
+                @for (lesson of section.lessons; track trackByLesson($index, lesson); let li = $index) {
+                  <div class="lesson-row" cdkDrag [cdkDragData]="lesson"
+                       [class.lesson-locked]="lesson.isLocked">
+
+                    <div class="lesson-drag-handle" cdkDragHandle>⠿</div>
+
+                    <!-- Lock / content-type icon -->
+                    <span class="lesson-icon" [title]="lesson.contentType">
+                      {{ lesson.isLocked ? '🔒' : contentTypeIcon(lesson.contentType) }}
+                    </span>
+
+                    <!-- Lesson info -->
+                    <div class="lesson-info">
+                      <span class="lesson-title">{{ lesson.title }}</span>
+                      <span class="lesson-meta">
+                        {{ lesson.type }} ·
+                        {{ formatDuration(lesson.durationSeconds) }} ·
+                        {{ formatFileSize(lesson.contentSizeBytes) }}
+                        @if (lesson.isFree) { <span class="badge-free">FREE</span> }
+                        @if (lesson.prerequisites.length > 0) {
+                          <span class="badge-prereq" [title]="'Requires: ' + lesson.prerequisites[0].prerequisiteLessonTitle">
+                            🔑 {{ lesson.prerequisites.length }} prereq{{ lesson.prerequisites.length > 1 ? 's' : '' }}
+                          </span>
+                        }
+                      </span>
+
+                      <!-- Unmet prerequisite detail (visible to students) -->
+                      @if (lesson.isLocked) {
+                        <ul class="prereq-detail">
+                          @for (p of lesson.prerequisites; track p.prerequisiteId) {
+                            @if (!p.isCompleted) {
+                              <li class="prereq-unmet">
+                                Complete <em>{{ p.prerequisiteLessonTitle }}</em> first
+                              </li>
+                            }
+                          }
+                        </ul>
+                      }
+                    </div>
+
+                    <!-- Lesson actions -->
+                    <div class="lesson-actions">
+                      <button class="btn-icon" title="Move up"   (click)="moveLessonUp(section, li)">↑</button>
+                      <button class="btn-icon" title="Move down" (click)="moveLessonDown(section, li)">↓</button>
+                      <button class="btn-icon" title="Edit lesson"
+                              (click)="openEditLesson(lesson, $event)">✎</button>
+                      <button class="btn-icon btn-icon-prereq" title="Set prerequisites"
+                              (click)="openPrerequisites(lesson, $event)">🔑</button>
+                      <button class="btn-icon btn-icon-del" title="Delete lesson"
+                              (click)="deleteLesson(section.id, lesson.id, $event)">✕</button>
+                    </div>
+
+                  </div><!-- /lesson-row -->
+                }
+
+              </div><!-- /lesson-list -->
+            }
+
+          </div><!-- /section-card -->
+        }
+
+      </div><!-- /tree-panel -->
+
+      <!-- ── RIGHT: Edit Panel ─────────────────────────────────────────── -->
+      <aside class="edit-panel" [class.panel-open]="panelMode() !== 'none'">
+
+        <!-- ─ Add / Edit Section ──────────────────────────────────────── -->
+        @if (panelMode() === 'addSection' || panelMode() === 'editSection') {
+          <div class="panel-card">
+            <h2 class="panel-title">
+              {{ panelMode() === 'addSection' ? 'New Module' : 'Edit Module' }}
+            </h2>
+            <form [formGroup]="sectionForm" (ngSubmit)="saveSection()">
+              <div class="form-group">
+                <label for="sTitle">Module Title</label>
+                <input id="sTitle" type="text" formControlName="title"
+                       placeholder="e.g. Introduction to React" class="form-control" />
+                @if (sectionForm.get('title')?.invalid && sectionForm.get('title')?.touched) {
+                  <span class="form-error">Title is required (2–512 characters).</span>
+                }
+              </div>
+              <div class="panel-footer">
+                <button type="button" class="btn btn-outline" (click)="closePanel()">Cancel</button>
+                <button type="submit" class="btn btn-primary" [disabled]="sectionForm.invalid || saving()">
+                  {{ saving() ? 'Saving…' : 'Save Module' }}
+                </button>
+              </div>
+            </form>
+          </div>
+        }
+
+        <!-- ─ Add / Edit Lesson ──────────────────────────────────────── -->
+        @if (panelMode() === 'addLesson' || panelMode() === 'editLesson') {
+          <div class="panel-card">
+            <h2 class="panel-title">
+              {{ panelMode() === 'addLesson' ? 'New Lesson' : 'Edit Lesson' }}
+            </h2>
+            <form [formGroup]="lessonForm" (ngSubmit)="saveLesson()">
+
+              <div class="form-group">
+                <label for="lTitle">Lesson Title</label>
+                <input id="lTitle" type="text" formControlName="title"
+                       placeholder="e.g. JSX Fundamentals" class="form-control" />
+                @if (lessonForm.get('title')?.invalid && lessonForm.get('title')?.touched) {
+                  <span class="form-error">Title is required.</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label for="lDesc">Description</label>
+                <textarea id="lDesc" formControlName="description" rows="3"
+                          placeholder="What will students learn?" class="form-control"></textarea>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="lType">Lesson Type</label>
+                  <select id="lType" formControlName="type" class="form-control">
+                    @for (t of lessonTypes; track t) {
+                      <option [value]="t">{{ t }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="lContentType">Content Format</label>
+                  <select id="lContentType" formControlName="contentType" class="form-control">
+                    @for (rt of resourceTypes; track rt) {
+                      <option [value]="rt">{{ rt }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="lUrl">Content URL</label>
+                <input id="lUrl" type="url" formControlName="contentUrl"
+                       placeholder="https://…" class="form-control" />
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="lDuration">Duration (seconds)</label>
+                  <input id="lDuration" type="number" formControlName="durationSeconds"
+                         class="form-control" min="0" />
+                </div>
+                <div class="form-group">
+                  <label for="lSize">File Size (bytes)</label>
+                  <input id="lSize" type="number" formControlName="contentSizeBytes"
+                         class="form-control" min="0" />
+                </div>
+              </div>
+
+              <div class="form-group form-check">
+                <input id="lFree" type="checkbox" formControlName="isFree" class="form-checkbox" />
+                <label for="lFree">Free preview (no enrollment required)</label>
+              </div>
+
+              <div class="panel-footer">
+                <button type="button" class="btn btn-outline" (click)="closePanel()">Cancel</button>
+                <button type="submit" class="btn btn-primary" [disabled]="lessonForm.invalid || saving()">
+                  {{ saving() ? 'Saving…' : 'Save Lesson' }}
+                </button>
+              </div>
+            </form>
+          </div>
+        }
+
+        <!-- ─ Prerequisites ──────────────────────────────────────────── -->
+        @if (panelMode() === 'prerequisites') {
+          <div class="panel-card">
+            <h2 class="panel-title">
+              Prerequisites for <em>{{ activeLesson()?.title }}</em>
+            </h2>
+            <p class="panel-hint">
+              Students must complete all checked lessons before this one unlocks.
+              Leave all unchecked for a freely accessible lesson.
+            </p>
+
+            <div class="prereq-list">
+              @if (availablePrerequisites().length === 0) {
+                <p class="empty-lessons">No other lessons in this course yet.</p>
+              }
+              @for (lesson of availablePrerequisites(); track lesson.id) {
+                <label class="prereq-item">
+                  <input type="checkbox"
+                         [checked]="selectedPrerequisiteIds().has(lesson.id)"
+                         (change)="togglePrerequisite(lesson.id)" />
+                  <span class="prereq-label">
+                    {{ contentTypeIcon(lesson.contentType) }} {{ lesson.title }}
+                    <span class="prereq-section">
+                      ({{ getSectionTitle(lesson.id) }})
+                    </span>
+                  </span>
+                </label>
+              }
+            </div>
+
+            <div class="panel-footer">
+              <button type="button" class="btn btn-outline" (click)="closePanel()">Cancel</button>
+              <button class="btn btn-primary" (click)="savePrerequisites()" [disabled]="saving()">
+                {{ saving() ? 'Saving…' : 'Save Prerequisites' }}
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- ─ Version History ─────────────────────────────────────────── -->
+        @if (panelMode() === 'versions') {
+          <div class="panel-card panel-wide">
+            <h2 class="panel-title">Version History</h2>
+
+            <!-- Save new version form -->
+            <div class="version-save-form">
+              <textarea [formControl]="$any(versionForm.get('changeNotes'))"
+                        placeholder="Describe what changed (optional)…"
+                        rows="2" class="form-control"></textarea>
+              <button class="btn btn-primary" (click)="saveVersion()" [disabled]="saving()">
+                {{ saving() ? 'Saving…' : '💾 Save Snapshot' }}
+              </button>
+            </div>
+
+            @if (versionsLoading()) {
+              <p>Loading versions…</p>
+            } @else {
+              <div class="version-list">
+                @if (versions().length === 0) {
+                  <p class="empty-lessons">No versions saved yet.</p>
+                }
+                @for (v of versions(); track trackByVersion($index, v)) {
+                  <div class="version-row">
+                    <div class="version-info">
+                      <span class="version-num">v{{ v.versionNumber }}</span>
+                      <span class="version-notes">{{ v.changeNotes || 'No notes' }}</span>
+                      <span class="version-meta">
+                        by {{ v.createdByName }} · {{ v.createdAt | date:'dd MMM yyyy, HH:mm' }}
+                      </span>
+                    </div>
+                    <button class="btn btn-sm btn-outline btn-danger" (click)="rollback(v.id)">
+                      ↩ Rollback
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="panel-footer">
+              <button class="btn btn-outline" (click)="closePanel()">Close</button>
+            </div>
+          </div>
+        }
+
+        <!-- ─ Empty panel placeholder ────────────────────────────────── -->
+        @if (panelMode() === 'none') {
+          <div class="panel-placeholder">
+            <p>Select an action from the course tree to begin editing.</p>
+          </div>
+        }
+
+      </aside><!-- /edit-panel -->
+
+    </div><!-- /builder-layout -->
+  }
+
+</div><!-- /builder-root -->
